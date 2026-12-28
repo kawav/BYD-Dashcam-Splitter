@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-param([string]$Name = 'BYD-EVT-Crop-GUI-v1.2.0-win-x64')
+param([string]$Name = 'BYD-EVT-Crop-GUI-v1.2.1-win-x64')
 $ErrorActionPreference = 'Stop'
 if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'Name must be a folder name.' }
 $root = Split-Path -Parent $PSScriptRoot

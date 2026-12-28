@@ -63,14 +63,14 @@ internal class Splitter(Mode requested)
     private string EncoderName(Mode selected) => selected switch
     {
         Mode.Amd => "AMD AMF", Mode.Intel => "Intel QSV", Mode.Nvidia => "NVIDIA NVENC",
-        Mode.Cpu when requested != Mode.Cpu => "CPU（GPU 不可用）",
-        Mode.Cpu => "CPU x264", _ => "检测编码器"
+        Mode.Cpu when requested != Mode.Cpu => L("CPU（GPU 不可用）", "CPU (GPU unavailable)"),
+        Mode.Cpu => "CPU x264", _ => L("检测编码器", "Checking encoder")
     };
 
     public async Task<(string Directory, string Encoder)> Split(Clip clip, ExportOptions options, string? root, Action<double,string> progress, CancellationToken ct)
     {
         if (!clip.Supported || clip.Layout is not { } layout) throw new InvalidDataException(clip.SkipReason);
-        if (options.Layout != layout) throw new ArgumentException("导出选项与视频布局不符");
+        if (options.Layout != layout) throw new ArgumentException(L("导出选项与视频布局不符", "Options do not match layout"));
         var plan = FilterGraphBuilder.Build(options);
         root ??= Path.GetDirectoryName(clip.Path)!;
         Directory.CreateDirectory(root);
@@ -81,7 +81,7 @@ internal class Splitter(Mode requested)
                 requested == Mode.Cpu ? [] : [requested];
             foreach (var mode in candidates)
             {
-                progress(0, "检测 GPU");
+                progress(0, L("检测 GPU", "Checking GPU"));
                 try
                 {
                     await Media.Encode(Arguments(clip, plan, mode, null), _ => { }, ct);
@@ -104,7 +104,7 @@ internal class Splitter(Mode requested)
                 progress(0, encoder);
                 await Media.Encode(Arguments(clip, plan, selected, temp),
                     seconds => progress(Math.Clamp(seconds / clip.Seconds, 0, .99), encoder), ct);
-                progress(.99, "校验输出");
+                progress(.99, L("校验输出", "Verifying outputs"));
                 foreach (var v in plan.Outputs)
                 {
                     var result = await Media.Inspect(Path.Combine(temp,v.Name),ct);
@@ -112,7 +112,7 @@ internal class Splitter(Mode requested)
                         result.Seconds <= 0 || Math.Abs(result.Seconds - clip.Seconds) > .15 ||
                         (clip.Frames > 0 && result.Frames != clip.Frames) ||
                         (clip.AudioIndex >= 0 && result.AudioIndex < 0))
-                        throw new InvalidDataException($"{v.Name} 输出尺寸、时长、帧数或音频不符");
+                        throw new InvalidDataException(L($"{v.Name} 输出尺寸、时长、帧数或音频不符", $"{v.Name} output mismatch in size, duration, frames or audio"));
                 }
                 ct.ThrowIfCancellationRequested();
                 var basePath = Path.Combine(root, Path.GetFileNameWithoutExtension(clip.Path) + "_split");
@@ -125,7 +125,7 @@ internal class Splitter(Mode requested)
                 }
             }
             catch (InvalidDataException ex) when (selected != Mode.Cpu && Regex.IsMatch(ex.Message,
-                @"h264_(amf|nvenc|qsv)|encoder|编码器|输出尺寸", RegexOptions.IgnoreCase) &&
+                @"h264_(amf|nvenc|qsv)|encoder|输出尺寸|output mismatch|编码器", RegexOptions.IgnoreCase) &&
                 !Regex.IsMatch(ex.Message, "space|permission|write error", RegexOptions.IgnoreCase))
             {
                 encoders[options] = selected = Mode.Cpu;

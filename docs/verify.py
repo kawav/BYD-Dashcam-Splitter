@@ -54,7 +54,9 @@ def geometry(rect, options):
         bar = 40 if options.bar else 0
         return (800, 540 + bar), rect, (800, 540, 0, bar), bar
     bar = 96 if options.bar else 0
-    if options.wide == "fill":
+    if options.wide == "stretch":
+        body = (1920, 1080-bar, 0, bar)
+    elif options.wide == "fill":
         crop = 410 if bar else 450
         rect = (800, crop, x, y + ((540-crop)//4)*2)
         body = (1920, 1080-bar, 0, bar)
@@ -95,6 +97,7 @@ def verify(source, dest, options):
             stream = c.streams.video[0]
             require((stream.cctx.width, stream.cctx.height) == (w, h), f"{name}: dimensions")
             require(stream.cctx.name == "h264", f"{name}: codec")
+            require(stream.sample_aspect_ratio in (None, 1), f"{name}: non-square pixels")
             require(bool(c.streams.audio) == audio, f"{name}: audio mapping")
             stream.cctx.thread_type = "AUTO"
             decoded = []
@@ -103,6 +106,15 @@ def verify(source, dest, options):
                 if len(decoded) in refs:
                     ref = refs[len(decoded)]
                     compare(sample(ref, rect), sample(frame, body), name)
+                    if options.wide == "stretch" and rect[0] == 800:
+                        # Sample all four edges independently to catch hidden crops and padding.
+                        for edge in ("top", "bottom", "left", "right"):
+                            def strip(region):
+                                rw, rh, rx, ry = region
+                                if edge in ("left", "right"):
+                                    return rw//20, rh, rx + (0 if edge == "left" else rw-rw//20), ry
+                                return rw, rh//20, rx, ry + (0 if edge == "top" else rh-rh//20)
+                            compare(sample(ref, strip(rect)), sample(frame, strip(body)), name + edge)
                     if body[2]:
                         for x in (20, w-60):
                             require(mean(sample(frame, (40, body[1], x, body[3]))) < 24, "Padding")
@@ -129,7 +141,7 @@ if __name__ == "__main__":
     parser.add_argument("input", type=Path, nargs="*")
     parser.add_argument("--five", default="all")
     parser.add_argument("--quad", default="all")
-    parser.add_argument("--wide", choices=["fit", "fill"])
+    parser.add_argument("--wide", choices=["fit", "stretch", "fill"])
     parser.add_argument("--bar", action="store_true")
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--output", type=Path, required=True)

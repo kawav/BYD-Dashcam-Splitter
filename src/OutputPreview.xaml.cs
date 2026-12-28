@@ -31,7 +31,7 @@ public partial class OutputPreview : Window
         using var current = new CancellationTokenSource();
         request = current;
         Picture.Source = null;
-        Message.Text = "正在生成预览…";
+        Message.Text = L("正在生成预览…", "Generating preview…");
         try
         {
             var plan = FilterGraphBuilder.Build(options.Only(indices[Choices.SelectedIndex]));
@@ -44,7 +44,7 @@ public partial class OutputPreview : Window
             Message.Text = "";
         }
         catch (Exception) when (current.IsCancellationRequested) { }
-        catch (Exception ex) { Message.Text = "预览失败  " + ex.Message; }
+        catch (Exception ex) { Message.Text = L("预览失败  ", "Preview failed  ") + ex.Message; }
         finally { if (request == current) request = null; }
     }
 }

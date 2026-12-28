@@ -10,6 +10,7 @@ public partial class App : Application
         base.OnStartup(e);
         if (e.Args.FirstOrDefault() is not ("--batch" or "--inspect"))
         {
+            LoadLanguage();
             new MainWindow(e.Args).Show();
             return;
         }
@@ -39,6 +40,7 @@ public partial class App : Application
                 quad = quad with { Mask = ExportOptions.ParseMask(quad.Layout, arg[7..]) };
             else if (arg == "--bar") five = five with { StatusBar = true };
             else if (arg == "--wide=fit") five = five with { Framing = Framing.Fit };
+            else if (arg == "--wide=stretch") five = five with { Framing = Framing.Stretch };
             else if (arg == "--wide=fill") five = five with { Framing = Framing.Fill };
             else throw new ArgumentException($"未知选项 {arg}");
         }

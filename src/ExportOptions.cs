@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace BydCrop;
 
-internal enum Framing { Original, Fit, Fill }
+internal enum Framing { Original, Fit, Stretch, Fill } // Fill is retained for v1.2.0 CLI callers.
 
 // Immutable per-job snapshot. Bits are the original view numbers, never re-numbered on export.
 internal sealed record ExportOptions(VideoLayout Layout, int Mask, Framing Framing = Framing.Original,

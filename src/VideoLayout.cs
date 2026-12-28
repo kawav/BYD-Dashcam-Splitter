@@ -4,16 +4,25 @@ namespace BydCrop;
 
 internal sealed record View(string Name, int W, int H, int X, int Y)
 {
-    public string Label => Path.GetFileNameWithoutExtension(Name).Replace("_", "  ");
+    public string Label
+    {
+        get
+        {
+            var label = Path.GetFileNameWithoutExtension(Name).Replace("_", "  ");
+            return !English ? label : label.Replace("主画面", "Main").Replace("左上", "Top left")
+                .Replace("右上", "Top right").Replace("左下", "Bottom left").Replace("右下", "Bottom right");
+        }
+    }
 }
 
 // Coordinates are shared by the preview, FFmpeg, validation and staging cleanup.
 internal sealed class VideoLayout(string title, int width, string description, params View[] views)
 {
-    public string Title => title;
+    public string Title => L(title, Width == 3520 ? "Five views" : "EVT 2×2");
     public int Width => width;
     public int Height => 1080;
-    public string Description => description;
+    public string Description => L(description, Width == 3520 ?
+        "Main 1920 × 1080    /    Four tiles at 800 × 540" : "960 × 540 each    /    Top left to bottom right");
     public IReadOnlyList<View> Views => views;
 
     public static readonly VideoLayout Five = new("五向", 3520, "主画面 1920 × 1080    /    其余四路各 800 × 540",

@@ -10,8 +10,8 @@ internal sealed record Clip(string Path, int Width, int Height, double Seconds,
     int Frames, int AudioIndex, string AudioCodec, bool Rotated, VideoLayout? Layout)
 {
     public bool Supported => Layout != null && !Rotated && Seconds > 0;
-    public string? SkipReason => Rotated ? "不支持旋转视频" : Seconds <= 0 ? "无法读取时长" :
-        Layout != null ? null : (Width, Height) == (1920, 1080) ? "未识别出 EVT 四宫格标识" : $"{Size}  ·  不支持的布局";
+    public string? SkipReason => Rotated ? L("不支持旋转视频", "Rotated video is not supported") : Seconds <= 0 ? L("无法读取时长", "Cannot read duration") :
+        Layout != null ? null : (Width, Height) == (1920, 1080) ? L("未识别出 EVT 四宫格标识", "No EVT 2×2 signature") : L($"{Size}  ·  不支持的布局", $"{Size}  ·  Unsupported layout");
     public string Size => $"{Width}×{Height}";
 }
 
@@ -25,7 +25,7 @@ internal static class Media
     {
         ct.ThrowIfCancellationRequested();
         string file = Tool(name);
-        if (!File.Exists(file)) throw new FileNotFoundException($"缺少 tools\\{name}.exe，请完整解压便携包。");
+        if (!File.Exists(file)) throw new FileNotFoundException(L($"缺少 tools\\{name}.exe，请完整解压便携包。", $"Missing tools\\{name}.exe. Extract the entire ZIP."));
         using var process = new Process
         {
             StartInfo = new(file)
@@ -58,7 +58,7 @@ internal static class Media
         }
         string error = (await errors).Trim();
         if (process.ExitCode != 0)
-            throw new InvalidDataException(error.Length == 0 ? $"{name} 返回 {process.ExitCode}" :
+            throw new InvalidDataException(error.Length == 0 ? L($"{name} 返回 {process.ExitCode}", $"{name} exited with code {process.ExitCode}") :
                 error[..Math.Min(error.Length, 1200)]);
     }
 
@@ -87,7 +87,7 @@ internal static class Media
             s.ValueKind == JsonValueKind.Object && s.TryGetProperty(key, out var value) ? value.ToString() : "";
         static int Number(JsonElement s, string key) => int.TryParse(Field(s,key), out int n) ? n : 0;
         var videos = streams.Where(s => Field(s, "codec_type") == "video").ToList();
-        if (videos.Count != 1) throw new InvalidDataException("需要恰好一条拼接视频流");
+        if (videos.Count != 1) throw new InvalidDataException(L("需要恰好一条拼接视频流", "Expected one composite video stream"));
         var video = videos[0];
         var audio = streams.FirstOrDefault(s => Field(s, "codec_type") == "audio" &&
             Number(s, "channels") > 0 && Field(s,"codec_name").Length > 0);

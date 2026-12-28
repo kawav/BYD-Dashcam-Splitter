@@ -3,11 +3,11 @@
 param(
     [Parameter(Mandatory, ParameterSetName='Folder')][string]$InputFolder,
     [Parameter(Mandatory, ParameterSetName='Files')][string[]]$InputFile,
-    [string]$Name = 'BYD-EVT-Crop-GUI-v1.2.0-win-x64',
+    [string]$Name = 'BYD-EVT-Crop-GUI-v1.2.1-win-x64',
     [ValidateSet('Auto','Amd','Nvidia','Intel','Cpu')][string]$Encoder = 'Auto',
     [string]$FiveViews = 'all',
     [string]$QuadViews = 'all',
-    [ValidateSet('Original','Fit','Fill')][string]$Wide = 'Original',
+    [ValidateSet('Original','Fit','Stretch','Fill')][string]$Wide = 'Original',
     [switch]$Bar,
     [switch]$InspectOnly
 )

@@ -44,6 +44,7 @@ internal static class FilterGraphBuilder
                 {
                     (Framing.Fit, false) => ",scale=1600:1080,pad=1920:1080:160:0:black",
                     (Framing.Fit, true)  => ",scale=1440:972,pad=1920:984:240:6:black",
+                    (Framing.Stretch, _) => bar ? ",scale=1920:984" : ",scale=1920:1080",
                     (Framing.Fill, false) => ",crop=800:450:0:44,scale=1920:1080",
                     (Framing.Fill, true) => ",crop=800:410:0:64,scale=1920:984",
                     _ => throw new ArgumentOutOfRangeException(nameof(options))

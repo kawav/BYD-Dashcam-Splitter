@@ -29,6 +29,12 @@
 *.gif
 !docs/images/preview-fit.jpg
 !docs/images/select-views.jpg
+!docs/images/sync-views.jpg
+!docs/images/about-121.jpg
+!docs/images/sync-views-en.jpg
+!docs/images/preview-stretch-en.jpg
+!docs/images/about-121-en.jpg
+!docs/images/preview-stretch.jpg
 video/
 videos/
 recordings/
