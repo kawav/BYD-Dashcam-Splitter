@@ -15,11 +15,22 @@ internal class Job(string path, Clip? clip, string? error) : INotifyPropertyChan
     public string Path => path;
     public string Name => System.IO.Path.GetFileName(path);
     public string? Output { get; set; }
-    public bool Pending => clip?.Supported == true && Output == null;
+    public ExportOptions? Options { get; private set; } = clip?.Supported == true ? ExportOptions.All(clip.Layout!) : null;
+    public bool Editable => Options != null && Output == null;
+    public bool Pending => Editable && Options!.Count > 0;
+
+    private static string Describe(Clip clip, ExportOptions options) =>
+        $"{options.Layout.Title}  ·  {options.Count}/{options.Layout.Views.Count} 视角  ·  {TimeSpan.FromSeconds(clip.Seconds):hh\\:mm\\:ss}  ·  {(clip.AudioIndex < 0 ? "无音频" : "含音频")}";
+    public void Configure(ExportOptions options)
+    {
+        if (!Editable || options.Layout != clip!.Layout) return;
+        Options = options;
+        Update(Pending ? "待处理" : "未选择", Describe(clip, options), Pending ? "#45678C" : "#925B12");
+    }
     public string State { get; private set; } = error == null ? "待处理" : "已跳过";
     public string Detail { get; private set; } = error == null ? path : $"{path}\n{error}";
-    public string Info { get; private set; } = error ?? (clip == null ? "" :
-        $"{clip.Layout?.Title}   ·   {clip.Size}   ·   {TimeSpan.FromSeconds(clip.Seconds):hh\\:mm\\:ss}   ·   {(clip.AudioIndex < 0 ? "无音频" : "含音频")}");
+    public string Info { get; private set; } = error ?? (clip?.Supported == true ?
+        Describe(clip, ExportOptions.All(clip.Layout!)) : "");
     public string Color { get; private set; } = error == null ? "#45678C" : "#925B12";
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -43,6 +54,8 @@ public partial class MainWindow : Window
     public MainWindow(string[] args)
     {
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Queue.ItemsSource = jobs;
         Refresh();
         Loaded += async (_,_) => { if (args.Length > 0) await Import(args); };
@@ -59,6 +72,7 @@ public partial class MainWindow : Window
         Start.IsEnabled = !free || pending > 0;
         Start.Content = free ? jobs.Any(j => j.State == "失败") ? "重试未完成" : "开始拆分" : "取消任务";
         Open.IsEnabled = jobs.Any(j => j.Output != null);
+        RefreshOptions();
     }
 
     private void Status(string message, double fraction = 0)
@@ -118,12 +132,7 @@ public partial class MainWindow : Window
                 }
                 Refresh();
             }
-            int skipped = jobs.Count(j => j.State == "已跳过");
-            var ready = jobs.Where(j => j.Pending).ToList();
-            int quad = ready.Count(j => j.Clip!.Layout == VideoLayout.Quad);
-            int filesExpected = ready.Sum(j => j.Clip!.Layout!.Views.Count);
-            Status($"五向 {ready.Count - quad} 段  ·  四宫格 {quad} 段  ·  预计生成 {filesExpected} 个文件" +
-                (skipped == 0 ? "" : $"  ·  跳过 {skipped} 段"));
+            Summarize();
         }
         catch (OperationCanceledException) { Status("已取消导入，保留已识别的任务"); }
         catch (Exception ex) { Status("导入失败  ·  " + ex.Message); }
@@ -155,7 +164,8 @@ public partial class MainWindow : Window
                 Queue.ScrollIntoView(job);
                 var timer = Stopwatch.StartNew();
                 var clip = job.Clip!;
-                var layout = clip.Layout!;
+                var options = job.Options!;
+                var layout = options.Layout;
                 int index = complete + failed;
                 bool active = true;
                 void Report(double fraction, string encoder)
@@ -170,11 +180,11 @@ public partial class MainWindow : Window
                 try
                 {
                     Report(0, "准备拆分");
-                    var result = await splitter.Split(clip,outputRoot,
+                    var result = await splitter.Split(clip,options,outputRoot,
                         (value,label) => Dispatcher.InvokeAsync(() => Report(value,label)),ct);
                     job.Output = result.Directory;
-                    generated += layout.Views.Count;
-                    job.Update("已完成",$"{layout.Title}  ·  {result.Encoder}  ·  {layout.Views.Count} 个文件  ·  {timer.Elapsed.TotalSeconds:F1} 秒",
+                    generated += options.Count;
+                    job.Update("已完成",$"{layout.Title}  ·  {result.Encoder}  ·  {options.Count} 个文件  ·  {timer.Elapsed.TotalSeconds:F1} 秒",
                         "#097662",job.Output);
                     complete++;
                     Refresh();
@@ -192,7 +202,7 @@ public partial class MainWindow : Window
                 finally { active = false; }
             }
             Status((ct.IsCancellationRequested ? "已取消  ·  " : "") +
-                $"完成 {complete} 段，生成 {generated} 个文件" + (failed > 0 ? $"  ·  {failed} 段失败，可重试" : ""),
+                $"完成 {complete} 段，生成 {generated} 个文件" + SkippedText() + (failed > 0 ? $"  ·  {failed} 段失败，可重试" : ""),
                 (double)(complete + failed) / pending.Count);
         }
         finally { Done(); }
@@ -204,26 +214,27 @@ public partial class MainWindow : Window
         Frame.Source = null;
         Preview.Visibility = Visibility.Collapsed;
         Placeholder.Visibility = Visibility.Visible;
-        PreviewLabel.Text = "自动识别布局";
-        LayoutHint.Text = "选中视频，预览每个视角的裁剪范围";
-        if (Queue.SelectedItem is not Job { Clip: { Supported: true, Layout: { } layout } clip }) return;
+        Overlay.Children.Clear();
+        RefreshOptions();
+        if (Queue.SelectedItem is not Job { Options: { } options, Clip: { } clip }) return;
         Placeholder.Visibility = Visibility.Collapsed;
         Preview.Visibility = Visibility.Visible;
-        PreviewLabel.Text = $"{layout.Title}  ·  {clip.Size}";
-        LayoutHint.Text = layout.Description;
+        var layout = options.Layout;
         Overlay.Width = layout.Width;
         Overlay.Height = layout.Height;
-        Overlay.Children.Clear();
-        foreach (var view in layout.Views)
+        for (int i = 0; i < layout.Views.Count; i++)
         {
-            var outline = new Border
+            var view = layout.Views[i];
+            var choice = new CheckBox
             {
-                Width = view.W, Height = view.H, Style = (Style)FindResource("Part"),
-                Child = new TextBlock { Text = view.Label, FontSize = layout == VideoLayout.Quad ? 74 : 106 }
+                Width = view.W, Height = view.H, Style = (Style)FindResource("ViewChoice"),
+                Content = view.Label, Tag = i, IsChecked = options.Includes(i),
+                FontSize = layout == VideoLayout.Quad ? 82 : 94
             };
-            Canvas.SetLeft(outline, view.X);
-            Canvas.SetTop(outline, view.Y);
-            Overlay.Children.Add(outline);
+            choice.Click += ToggleView;
+            Canvas.SetLeft(choice, view.X);
+            Canvas.SetTop(choice, view.Y);
+            Overlay.Children.Add(choice);
         }
         using var current = new CancellationTokenSource();
         preview = current;
@@ -297,7 +308,7 @@ public partial class MainWindow : Window
         if (operation != null || sender is not Button { DataContext: Job job }) return;
         jobs.Remove(job);
         Refresh();
-        Status(jobs.Count > 0 ? "已移除所选任务" : "等待添加视频");
+        Summarize();
     }
     private void ClearAll(object sender, RoutedEventArgs e)
     {

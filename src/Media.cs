@@ -73,6 +73,10 @@ internal static class Media
         Capture("ffmpeg", ["-nostdin", "-v", "error", "-i", path, "-map", "0:v:0",
             "-frames:v", "1", "-vf", "scale=1320:-1", "-f", "image2pipe", "-c:v", "mjpeg", "-"], ct);
 
+    public static Task<byte[]> PreviewOutput(string path, ExportPlan plan, CancellationToken ct) =>
+        Capture("ffmpeg", ["-nostdin", "-v", "error", "-i", path, "-filter_complex", plan.Graph,
+            "-map", plan.Outputs.Single().Label, "-frames:v", "1", "-an", "-f", "image2pipe", "-c:v", "png", "-"], ct);
+
     public static async Task<Clip> Inspect(string path, CancellationToken ct)
     {
         var bytes = await Capture("ffprobe", ["-v", "error", "-show_streams", "-show_format",

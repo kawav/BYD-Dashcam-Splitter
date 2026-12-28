@@ -3,8 +3,12 @@
 param(
     [Parameter(Mandatory, ParameterSetName='Folder')][string]$InputFolder,
     [Parameter(Mandatory, ParameterSetName='Files')][string[]]$InputFile,
-    [string]$Name = 'BYD-EVT-Crop-GUI-v1.1.0-win-x64',
+    [string]$Name = 'BYD-EVT-Crop-GUI-v1.2.0-win-x64',
     [ValidateSet('Auto','Amd','Nvidia','Intel','Cpu')][string]$Encoder = 'Auto',
+    [string]$FiveViews = 'all',
+    [string]$QuadViews = 'all',
+    [ValidateSet('Original','Fit','Fill')][string]$Wide = 'Original',
+    [switch]$Bar,
     [switch]$InspectOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -34,7 +38,10 @@ function Invoke-VideoTool([string[]]$Arguments) {
     }
 }
 
-$matchesByView = @(Invoke-VideoTool (@('--inspect') + $paths))
+$options = @("--five=$($FiveViews.ToLowerInvariant())", "--quad=$($QuadViews.ToLowerInvariant())")
+if ($Wide -ne 'Original') { $options += "--wide=$($Wide.ToLowerInvariant())" }
+if ($Bar) { $options += '--bar' }
+$matchesByView = @(Invoke-VideoTool (@('--inspect') + $options + $paths))
 $four = @($matchesByView -like 'MATCH 4 *').Count
 $five = @($matchesByView -like 'MATCH 5 *').Count
 $skips = @($matchesByView -like 'SKIP *').Count
@@ -46,13 +53,11 @@ if (!$sources.Count) { throw 'No supported files.' }
 Get-Command uv -ErrorAction Stop | Out-Null
 $out = Join-Path $root ('.cache/tests/' + [guid]::NewGuid().ToString('N'))
 Write-Host "Validation outputs: $out"
-Invoke-VideoTool (@('--batch', $Encoder, $out) + $paths) | ForEach-Object { Write-Host $_ }
-$files = @(Get-ChildItem -LiteralPath $out -File -Recurse -Filter '*.mp4')
-if ($files.Count -ne (4 * $four + 5 * $five)) { throw "Unexpected output count $($files.Count)" }
+Invoke-VideoTool (@('--batch', $Encoder, $out) + $options + $paths) | ForEach-Object { Write-Host $_ }
 $manifest = "$out.json"
 ConvertTo-Json -InputObject $sources | Set-Content -LiteralPath $manifest -Encoding utf8
 try {
-    & uv run --python 3.12 "$PSScriptRoot/verify.py" --output $out --manifest $manifest
+    & uv run --python 3.12 "$PSScriptRoot/verify.py" --output $out --manifest $manifest @options
     if ($LASTEXITCODE -ne 0) { throw 'Independent decode or timestamp check failed.' }
 } finally {
     Remove-Item -LiteralPath $manifest

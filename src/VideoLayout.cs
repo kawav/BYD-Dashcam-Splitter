@@ -15,9 +15,6 @@ internal sealed class VideoLayout(string title, int width, string description, p
     public int Height => 1080;
     public string Description => description;
     public IReadOnlyList<View> Views => views;
-    public string Graph { get; } = $"[0:v:0]split={views.Length}" +
-        string.Concat(views.Select((_,i) => $"[s{i}]")) +
-        string.Concat(views.Select((v,i) => $";[s{i}]crop={v.W}:{v.H}:{v.X}:{v.Y}[v{i}]"));
 
     public static readonly VideoLayout Five = new("五向", 3520, "主画面 1920 × 1080    /    其余四路各 800 × 540",
         new("01_主画面.mp4", 1920,1080,0,0),

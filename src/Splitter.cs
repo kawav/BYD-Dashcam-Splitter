@@ -29,9 +29,8 @@ internal class Splitter(Mode requested)
         }
     }
 
-    private static List<string> Arguments(Clip clip, Mode mode, string? temp)
+    private static List<string> Arguments(Clip clip, ExportPlan plan, Mode mode, string? temp)
     {
-        var layout = clip.Layout!;
         string[] codec = mode switch
         {
             Mode.Amd => ["-c:v","h264_amf","-quality","speed","-rc","cqp","-qp_i","22",
@@ -43,24 +42,24 @@ internal class Splitter(Mode requested)
         var args = new List<string> { "-hide_banner","-nostdin","-v","error","-xerror","-n",
             "-nostats","-progress","pipe:1" };
         if (temp == null) args.AddRange(["-t","0.24"]);
-        args.AddRange(["-i",clip.Path,"-filter_complex",layout.Graph]);
-        for (int i = 0; i < layout.Views.Count; i++)
+        args.AddRange(["-i",clip.Path,"-filter_complex",plan.Graph]);
+        foreach (var output in plan.Outputs)
         {
-            args.AddRange(["-map",$"[v{i}]","-map_metadata","-1","-map_chapters","-1",
-                "-fps_mode","passthrough","-enc_time_base","demux",..codec]);
+            args.AddRange(["-map",output.Label,"-map_metadata","-1","-map_chapters","-1",
+                "-fps_mode","passthrough","-enc_time_base","filter",..codec]);
             if (temp == null) args.AddRange(["-an","-f","null","-"]);
             else
             {
                 if (clip.AudioIndex < 0) args.Add("-an");
                 else args.AddRange(["-map",$"0:{clip.AudioIndex}","-c:a",clip.AudioCodec == "aac" ? "copy" : "aac"]);
-                args.Add(Path.Combine(temp, layout.Views[i].Name));
+                args.Add(Path.Combine(temp, output.Name));
             }
         }
         return args;
     }
 
     // Hardware may support four simultaneous sessions but fail on the fifth.
-    private readonly Dictionary<VideoLayout, Mode> encoders = [];
+    private readonly Dictionary<ExportOptions, Mode> encoders = [];
     private string EncoderName(Mode selected) => selected switch
     {
         Mode.Amd => "AMD AMF", Mode.Intel => "Intel QSV", Mode.Nvidia => "NVIDIA NVENC",
@@ -68,12 +67,14 @@ internal class Splitter(Mode requested)
         Mode.Cpu => "CPU x264", _ => "检测编码器"
     };
 
-    public async Task<(string Directory, string Encoder)> Split(Clip clip, string? root, Action<double,string> progress, CancellationToken ct)
+    public async Task<(string Directory, string Encoder)> Split(Clip clip, ExportOptions options, string? root, Action<double,string> progress, CancellationToken ct)
     {
         if (!clip.Supported || clip.Layout is not { } layout) throw new InvalidDataException(clip.SkipReason);
+        if (options.Layout != layout) throw new ArgumentException("导出选项与视频布局不符");
+        var plan = FilterGraphBuilder.Build(options);
         root ??= Path.GetDirectoryName(clip.Path)!;
         Directory.CreateDirectory(root);
-        if (!encoders.TryGetValue(layout, out var selected))
+        if (!encoders.TryGetValue(options, out var selected))
         {
             selected = Mode.Cpu;
             Mode[] candidates = requested == Mode.Auto ? [Mode.Amd, Mode.Nvidia, Mode.Intel] :
@@ -83,13 +84,13 @@ internal class Splitter(Mode requested)
                 progress(0, "检测 GPU");
                 try
                 {
-                    await Media.Encode(Arguments(clip, mode, null), _ => { }, ct);
+                    await Media.Encode(Arguments(clip, plan, mode, null), _ => { }, ct);
                     selected = mode;
                     break;
                 }
                 catch (InvalidDataException) { /* Try the next available encoder. */ }
             }
-            encoders[layout] = selected;
+            encoders[options] = selected;
         }
 
         while (true)
@@ -101,13 +102,13 @@ internal class Splitter(Mode requested)
             {
                 string encoder = EncoderName(selected);
                 progress(0, encoder);
-                await Media.Encode(Arguments(clip, selected, temp),
+                await Media.Encode(Arguments(clip, plan, selected, temp),
                     seconds => progress(Math.Clamp(seconds / clip.Seconds, 0, .99), encoder), ct);
                 progress(.99, "校验输出");
-                foreach (var v in layout.Views)
+                foreach (var v in plan.Outputs)
                 {
                     var result = await Media.Inspect(Path.Combine(temp,v.Name),ct);
-                    if (result.Width != v.W || result.Height != v.H ||
+                    if (result.Width != v.Width || result.Height != v.Height ||
                         result.Seconds <= 0 || Math.Abs(result.Seconds - clip.Seconds) > .15 ||
                         (clip.Frames > 0 && result.Frames != clip.Frames) ||
                         (clip.AudioIndex >= 0 && result.AudioIndex < 0))
@@ -127,14 +128,14 @@ internal class Splitter(Mode requested)
                 @"h264_(amf|nvenc|qsv)|encoder|编码器|输出尺寸", RegexOptions.IgnoreCase) &&
                 !Regex.IsMatch(ex.Message, "space|permission|write error", RegexOptions.IgnoreCase))
             {
-                encoders[layout] = selected = Mode.Cpu;
+                encoders[options] = selected = Mode.Cpu;
             }
             finally
             {
                 // Only remove this layout's known outputs in our unique staging folder.
                 if (Directory.Exists(temp))
                 {
-                    foreach (var v in layout.Views) File.Delete(Path.Combine(temp,v.Name));
+                    foreach (var v in plan.Outputs) File.Delete(Path.Combine(temp,v.Name));
                     Directory.Delete(temp);
                 }
             }

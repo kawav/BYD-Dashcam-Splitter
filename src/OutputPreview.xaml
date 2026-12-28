@@ -1,0 +1,22 @@
+<Window x:Class="BydCrop.OutputPreview" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="预览导出效果" FontFamily="Microsoft YaHei UI"
+ FontSize="14" Background="#F2F5FA" Foreground="#172A43" Width="928" Height="640" MinWidth="500"
+ MinHeight="380" WindowStartupLocation="CenterOwner">
+ <DockPanel Margin="20">
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+   <TextBlock Text="导出效果" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+   <ComboBox x:Name="Choices" DockPanel.Dock="Right" Width="172" SelectionChanged="Choose" Padding="9,6"/>
+   <TextBlock x:Name="SizeLabel" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="15,0"/>
+  </DockPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+   <Button Content="关闭" IsCancel="True" DockPanel.Dock="Right" Width="80" Padding="0,5"/>
+   <TextBlock Text="原片首帧预览，实际导出时保留动态画面。" Foreground="#586F8D" VerticalAlignment="Center"/>
+  </DockPanel>
+  <Border Background="#CBD4E1" CornerRadius="6">
+   <Grid>
+    <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <TextBlock x:Name="Message" Margin="18" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+   </Grid>
+  </Border>
+ </DockPanel>
+</Window>

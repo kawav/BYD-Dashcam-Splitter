@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-param([string]$Name = 'BYD-EVT-Crop-GUI-v1.1.0-win-x64')
+param([string]$Name = 'BYD-EVT-Crop-GUI-v1.2.0-win-x64')
 $ErrorActionPreference = 'Stop'
 if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'Name must be a folder name.' }
 $root = Split-Path -Parent $PSScriptRoot
@@ -23,6 +23,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
 New-Item -Path "$out/tools","$out/licenses" -ItemType Directory | Out-Null
 Copy-Item -LiteralPath "$ff/bin/ffmpeg.exe","$ff/bin/ffprobe.exe" -Destination "$out/tools"
+Copy-Item -LiteralPath "$root/LICENSE" -Destination "$out/licenses/BYD-EVT-Crop-GUI-MIT.txt"
 Copy-Item -LiteralPath "$ff/LICENSE" -Destination "$out/licenses/FFmpeg-GPLv3.txt"
 Copy-Item -LiteralPath "$ff/README.txt" -Destination "$out/licenses/FFmpeg-build.txt"
 Copy-Item -LiteralPath "$env:DOTNET_ROOT/LICENSE.txt" -Destination "$out/licenses/dotnet.txt"
