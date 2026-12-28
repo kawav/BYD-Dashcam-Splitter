@@ -7,9 +7,11 @@ using System.Text.Json;
 namespace BydCrop;
 
 internal sealed record Clip(string Path, int Width, int Height, double Seconds,
-    int Frames, int AudioIndex, string AudioCodec, bool Rotated)
+    int Frames, int AudioIndex, string AudioCodec, bool Rotated, VideoLayout? Layout)
 {
-    public bool Supported => Width == 3520 && Height == 1080 && !Rotated && Seconds > 0;
+    public bool Supported => Layout != null && !Rotated && Seconds > 0;
+    public string? SkipReason => Rotated ? "不支持旋转视频" : Seconds <= 0 ? "无法读取时长" :
+        Layout != null ? null : (Width, Height) == (1920, 1080) ? "未识别出 EVT 四宫格标识" : $"{Size}  ·  不支持的布局";
     public string Size => $"{Width}×{Height}";
 }
 
@@ -69,7 +71,7 @@ internal static class Media
 
     public static Task<byte[]> Preview(string path, CancellationToken ct) =>
         Capture("ffmpeg", ["-nostdin", "-v", "error", "-i", path, "-map", "0:v:0",
-            "-frames:v", "1", "-vf", "scale=1320:405", "-f", "image2pipe", "-c:v", "mjpeg", "-"], ct);
+            "-frames:v", "1", "-vf", "scale=1320:-1", "-f", "image2pipe", "-c:v", "mjpeg", "-"], ct);
 
     public static async Task<Clip> Inspect(string path, CancellationToken ct)
     {
@@ -90,9 +92,16 @@ internal static class Media
         if (!double.TryParse(Field(video,"duration"), CultureInfo.InvariantCulture, out double seconds))
             double.TryParse(Field(doc.RootElement.GetProperty("format"),"duration"),
                 CultureInfo.InvariantCulture, out seconds);
-        return new(path, Number(video,"width"), Number(video,"height"), seconds,
+        int width = Number(video,"width"), height = Number(video,"height");
+        // Keep renamed original EVT files recognizable without accepting all 1080p MP4s.
+        bool recorderMetadata = doc.RootElement.GetProperty("format").TryGetProperty("tags", out var tags)
+            && Field(tags, "major_brand") == "mp42" && Field(tags, "com.android.version") != ""
+            && video.TryGetProperty("tags", out var videoTags) && Field(videoTags, "handler_name") == "VideoHandle"
+            && Field(video, "codec_name") == "h264" && Field(video, "time_base") == "1/90000"
+            && seconds > 0 && Math.Abs(Number(video, "nb_frames") / seconds - 30) < 0.5;
+        return new(path, width, height, seconds,
             Number(video,"nb_frames"), audio.ValueKind == JsonValueKind.Undefined ? -1 : Number(audio,"index"),
-            Field(audio,"codec_name"), rotated);
+            Field(audio,"codec_name"), rotated, VideoLayout.Detect(path, width, height, recorderMetadata));
     }
 
     public static Task Encode(IEnumerable<string> args, Action<double> progress, CancellationToken ct) =>

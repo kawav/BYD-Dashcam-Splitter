@@ -7,14 +7,6 @@ internal enum Mode { Auto, Amd, Nvidia, Intel, Cpu }
 
 internal class Splitter(Mode requested)
 {
-    private record View(string Name, int W, int H, int X, int Y);
-    private static readonly View[] Views =
-    [
-        new("01_主画面.mp4", 1920,1080,0,0),
-        new("02_左上.mp4", 800,540,1920,0), new("03_右上.mp4", 800,540,2720,0),
-        new("04_左下.mp4", 800,540,1920,540), new("05_右下.mp4", 800,540,2720,540)
-    ];
-
     public static IEnumerable<string> Files(IEnumerable<string> paths, CancellationToken ct)
     {
         var pending = new Stack<string>(paths.Reverse());
@@ -37,11 +29,9 @@ internal class Splitter(Mode requested)
         }
     }
 
-    private static readonly string Graph = "[0:v:0]split=5[s0][s1][s2][s3][s4]" +
-        string.Concat(Views.Select((v,i) => $";[s{i}]crop={v.W}:{v.H}:{v.X}:{v.Y}[v{i}]"));
-
     private static List<string> Arguments(Clip clip, Mode mode, string? temp)
     {
+        var layout = clip.Layout!;
         string[] codec = mode switch
         {
             Mode.Amd => ["-c:v","h264_amf","-quality","speed","-rc","cqp","-qp_i","22",
@@ -53,8 +43,8 @@ internal class Splitter(Mode requested)
         var args = new List<string> { "-hide_banner","-nostdin","-v","error","-xerror","-n",
             "-nostats","-progress","pipe:1" };
         if (temp == null) args.AddRange(["-t","0.24"]);
-        args.AddRange(["-i",clip.Path,"-filter_complex",Graph]);
-        for (int i = 0; i < Views.Length; i++)
+        args.AddRange(["-i",clip.Path,"-filter_complex",layout.Graph]);
+        for (int i = 0; i < layout.Views.Count; i++)
         {
             args.AddRange(["-map",$"[v{i}]","-map_metadata","-1","-map_chapters","-1",
                 "-fps_mode","passthrough","-enc_time_base","demux",..codec]);
@@ -63,27 +53,29 @@ internal class Splitter(Mode requested)
             {
                 if (clip.AudioIndex < 0) args.Add("-an");
                 else args.AddRange(["-map",$"0:{clip.AudioIndex}","-c:a",clip.AudioCodec == "aac" ? "copy" : "aac"]);
-                args.Add(Path.Combine(temp, Views[i].Name));
+                args.Add(Path.Combine(temp, layout.Views[i].Name));
             }
         }
         return args;
     }
 
-    private Mode? selected;
-    public string Encoder => selected switch
+    // Hardware may support four simultaneous sessions but fail on the fifth.
+    private readonly Dictionary<VideoLayout, Mode> encoders = [];
+    private string EncoderName(Mode selected) => selected switch
     {
         Mode.Amd => "AMD AMF", Mode.Intel => "Intel QSV", Mode.Nvidia => "NVIDIA NVENC",
         Mode.Cpu when requested != Mode.Cpu => "CPU（GPU 不可用）",
         Mode.Cpu => "CPU x264", _ => "检测编码器"
     };
 
-    public async Task<string> Split(Clip clip, string? root, Action<double,string> progress, CancellationToken ct)
+    public async Task<(string Directory, string Encoder)> Split(Clip clip, string? root, Action<double,string> progress, CancellationToken ct)
     {
-        if (!clip.Supported) throw new InvalidDataException("仅支持无旋转的 3520×1080 五向视频");
+        if (!clip.Supported || clip.Layout is not { } layout) throw new InvalidDataException(clip.SkipReason);
         root ??= Path.GetDirectoryName(clip.Path)!;
         Directory.CreateDirectory(root);
-        if (selected == null)
+        if (!encoders.TryGetValue(layout, out var selected))
         {
+            selected = Mode.Cpu;
             Mode[] candidates = requested == Mode.Auto ? [Mode.Amd, Mode.Nvidia, Mode.Intel] :
                 requested == Mode.Cpu ? [] : [requested];
             foreach (var mode in candidates)
@@ -95,9 +87,9 @@ internal class Splitter(Mode requested)
                     selected = mode;
                     break;
                 }
-                catch (InvalidDataException) { /* Driver missing or five simultaneous sessions unsupported. */ }
+                catch (InvalidDataException) { /* Try the next available encoder. */ }
             }
-            selected ??= Mode.Cpu;
+            encoders[layout] = selected;
         }
 
         while (true)
@@ -107,11 +99,12 @@ internal class Splitter(Mode requested)
             Directory.CreateDirectory(temp);
             try
             {
-                progress(0, Encoder);
-                await Media.Encode(Arguments(clip, selected.Value, temp),
-                    seconds => progress(Math.Clamp(seconds / clip.Seconds, 0, .99), Encoder), ct);
+                string encoder = EncoderName(selected);
+                progress(0, encoder);
+                await Media.Encode(Arguments(clip, selected, temp),
+                    seconds => progress(Math.Clamp(seconds / clip.Seconds, 0, .99), encoder), ct);
                 progress(.99, "校验输出");
-                foreach (var v in Views)
+                foreach (var v in layout.Views)
                 {
                     var result = await Media.Inspect(Path.Combine(temp,v.Name),ct);
                     if (result.Width != v.W || result.Height != v.H ||
@@ -126,7 +119,7 @@ internal class Splitter(Mode requested)
                 {
                     string dest = n == 1 ? basePath : $"{basePath} ({n})";
                     if (Directory.Exists(dest) || File.Exists(dest)) continue;
-                    try { Directory.Move(temp, dest); return dest; }
+                    try { Directory.Move(temp, dest); return (dest, encoder); }
                     catch (IOException) when (Directory.Exists(dest) || File.Exists(dest)) { }
                 }
             }
@@ -134,14 +127,14 @@ internal class Splitter(Mode requested)
                 @"h264_(amf|nvenc|qsv)|encoder|编码器|输出尺寸", RegexOptions.IgnoreCase) &&
                 !Regex.IsMatch(ex.Message, "space|permission|write error", RegexOptions.IgnoreCase))
             {
-                selected = Mode.Cpu;
+                encoders[layout] = selected = Mode.Cpu;
             }
             finally
             {
-                // Only remove the five known outputs in our unique staging folder.
+                // Only remove this layout's known outputs in our unique staging folder.
                 if (Directory.Exists(temp))
                 {
-                    foreach (var v in Views) File.Delete(Path.Combine(temp,v.Name));
+                    foreach (var v in layout.Views) File.Delete(Path.Combine(temp,v.Name));
                     Directory.Delete(temp);
                 }
             }

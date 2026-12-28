@@ -4,7 +4,7 @@
 
 面向 Windows x64，已在 Windows 11、Ryzen 7 5800H 和 AMD Radeon 核显上验证。将 ZIP 完整解压后，双击 `BYD-EVT-Crop-GUI.exe`。用户端无需 Python、uv、Visual Studio、.NET SDK 或 PATH 配置。程序不需要管理员权限。请保留同级 `tools` 目录。首次运行会把 .NET 原生库解包到用户临时目录，目标盘需可写。
 
-程序使用显卡驱动提供的硬件编码接口。自动模式按 AMD AMF、NVIDIA NVENC、Intel QSV 顺序，用当前源片的前 0.24 秒测试五路编码，再选用通过的编码器。选定的编码器在本批次复用。手动指定 GPU 时只探测所选后端。探测失败或实际编码发生可识别的硬编码故障时回退 CPU。磁盘和路径错误需解决后重试。当前仅 AMD 真机验证通过。
+程序使用显卡驱动提供的硬件编码接口。自动模式按 AMD AMF、NVIDIA NVENC、Intel QSV 顺序，对首次遇到的每种布局用源片的前 0.24 秒测试四路或五路编码。选定的编码器在本批次内按布局复用，某种布局切回 CPU 不影响另一种布局。手动指定 GPU 时只探测所选后端。探测失败或实际编码发生可识别的硬编码故障时回退 CPU。磁盘和路径错误需解决后重试。当前仅 AMD 真机验证通过。
 
 ## 从源代码构建
 
@@ -30,7 +30,7 @@ pwsh -NoProfile -File .\docs\build.ps1
 项目文件设置 `win-x64`、`SelfContained`、`PublishSingleFile` 和 `IncludeNativeLibrariesForSelfExtract`，压缩主程序并保留外部视频工具。参见 [Microsoft 单文件发布说明](https://learn.microsoft.com/zh-cn/dotnet/core/deploying/single-file/overview)。发布过程只收集以下文件，生成便携目录、同名 ZIP 和 `.zip.sha256`，不遍历用户媒体目录。
 
 ```text
-dist/BYD-EVT-Crop-GUI-v1.0.0-win-x64/
+dist/BYD-EVT-Crop-GUI-v1.1.0-win-x64/
   BYD-EVT-Crop-GUI.exe
   使用说明.txt
   tools/
@@ -45,18 +45,44 @@ dist/BYD-EVT-Crop-GUI-v1.0.0-win-x64/
 
 已有同名产物时脚本停止，使用 `-Name BYD-EVT-Crop-GUI-local2` 指定新的目录及压缩包名。程序未做代码签名。FFmpeg 构建说明含编译选项和[对应源码链接](https://github.com/FFmpeg/FFmpeg/tree/946fcce07b)。对外分发前请核对随包许可、对应完整源码及相关依赖的分发要求。
 
+## 自动识别与裁剪
+
+导入、预览、FFmpeg 滤镜和结果校验共享 [VideoLayout.cs](../src/VideoLayout.cs) 的矩形定义。输入应为未旋转、有有效时长、单视频流的 MP4。分区坐标原点在画面左上，裁剪不缩放。
+
+| 输入 | 尺寸 | 输出裁剪范围（宽 × 高，左上角） |
+| --- | --- | --- |
+| 五向 | 3520×1080 | 1920×1080 (0,0)，其余 800×540 分别位于 (1920,0)、(2720,0)、(1920,540)、(2720,540) |
+| EVT 四宫格 | 1920×1080 | 960×540，分别位于 (0,0)、(960,0)、(0,540)、(960,540) |
+
+四宫格还需符合以下条件之一，减少误切普通 1080p 录像和五向主画面的机会。
+
+- 文件名以 `EVT` 开头，忽略大小写。
+- 符合本机原片录制特征。容器品牌为 `mp42`，带 `com.android.version` 标记，H.264 视频轨的 `handler_name` 为 `VideoHandle`，时间基为 `1/90000`，且帧数除以时长与 30 的差小于 0.5。这条规则允许直接改名的原片被识别。
+
+这些规则不分析画面语义。相似录制设备可能误匹配，转码后原标记也可能丢失。请根据界面预览核对分区。实际编码沿用原片时间戳，不强制转换为 30 fps。
+
 ## 验证与回归
 
-在包含 `V5IN1H*.mp4` 的目录上执行。测试输入仅取该目录下匹配的文件，不递归。脚本在 `.cache/tests/<随机编号>` 写入五路结果，保留供人工检查。测试后可删除该次测试目录。
+在仓库根目录用 PowerShell 7.2+ 执行。先用 `-InspectOnly` 扫描目录并统计布局。该模式只读取信息，不写视频、不需要 uv。省略此选项将拆分选定的全部受支持文件并完整解码，请留足空间。可用 `-InputFile` 指定一小组文件并控制顺序。
 
 ```powershell
-pwsh -NoProfile -File .\docs\test.ps1 -InputFolder 'D:\samples\BYD'
-pwsh -NoProfile -File .\docs\test.ps1 -InputFolder 'D:\samples\BYD' -Encoder Cpu
+.\docs\test.ps1 -InputFolder 'D:\samples\BYD' -InspectOnly
+.\docs\test.ps1 -InputFile @('D:\samples\EVT_H.mp4', 'D:\samples\V5IN1H.mp4', 'D:\samples\EVT_L.mp4')
+.\docs\test.ps1 -InputFolder 'D:\samples\mixed' -Encoder Cpu
 ```
 
-如构建时指定了 `-Name`，测试时使用相同参数。支持 `Auto`、`Amd`、`Nvidia`、`Intel`、`Cpu`。测试脚本通过发布版的 `--batch <模式> <输出目录> <文件或目录...>` 入口运行。它与 GUI 使用相同的媒体探测和拆分代码。批处理跳过尺寸不匹配的文件，若没有成功任务或有处理错误则以非零状态退出。
+- 如构建时指定了 `-Name`，测试时使用相同参数。编码器支持 `Auto`、`Amd`、`Nvidia`、`Intel`、`Cpu`。
+- 测试脚本通过发布版的 `--inspect <文件或目录...>` 和 `--batch <模式> <输出目录> <文件或目录...>` 运行。使用与界面相同的递归扫描、去重和探测逻辑。输入含未识别布局时会跳过并报告。若没有成功任务或有处理错误则返回非零状态。
+- 输出数量按四宫格段数 × 4 加五向段数 × 5 计算。结果留在 `.cache/tests/<随机编号>` 供检查，测试后可删除对应目录。脚本会在验证结束后删除为校验生成的路径清单。
+- `verify.py` 独立按源视频尺寸选择预期裁剪坐标，假定原片从零开始计时。它校验文件名、H.264、分辨率、音轨，完整解码并逐帧比对显示时间戳。首帧亮度采样的平均绝对误差须小于 10，用于检查分区错位。可使用位置参数直接传入源片路径，或用 `--manifest` 传入 UTF-8 JSON 路径数组。两种方式都要指定 `--output`。
 
-`verify.py` 假定原片从零开始计时。对每路检查名称、H.264、分辨率和有无音轨，完整解码并逐帧比对源片显示时间戳。另取首帧亮度平面按原像素坐标采样，平均绝对误差须小于 10，用于发现裁剪区域错位。该检查无法代替主观画质审阅。
+### 1.1.0 本机验证记录
+
+- 用发布版识别 229 个本地样例，得到 223 个四宫格和 6 个五向。四宫格含 H、M、L 三组。此项只验证布局识别。
+- 选取 H、L、M 各一段与两段五向交替编排，用 AMD AMF 完整拆分。输出顺序为 4、5、4、5、4 路，耗时约 84 秒。22 个文件共 50,649 帧，均通过独立校验。
+- 用便携版追加测试一段五向和两段不同帧率标记的较长 EVT，其中一段使用去掉 EVT 前缀的原片副本。13 个输出共 63,153 帧通过校验。两批合计完整拆分 8 段真实录像，检查 35 个文件、113,802 帧。
+- 界面从同一目录导入带音频的四宫格、无音频的五向及无 EVT 标记的普通 1080p 测试片。切换任务时分区和画面比例正确，界面预估和实际输出均为 9 个，普通 1080p 文件跳过。强制 CPU 模式独立验证 9 个输出共 490 帧。
+- 最终 ZIP 中的主程序和外部工具与测试构建的哈希一致，解压后逐文件校验。当前未在 NVIDIA、Intel GPU 或全新 Windows 环境实测。
 
 ### 1.0.0 本机验证记录
 

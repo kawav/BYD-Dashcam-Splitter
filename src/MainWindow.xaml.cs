@@ -19,7 +19,7 @@ internal class Job(string path, Clip? clip, string? error) : INotifyPropertyChan
     public string State { get; private set; } = error == null ? "待处理" : "已跳过";
     public string Detail { get; private set; } = error == null ? path : $"{path}\n{error}";
     public string Info { get; private set; } = error ?? (clip == null ? "" :
-        $"{clip.Size}   ·   {TimeSpan.FromSeconds(clip.Seconds):hh\\:mm\\:ss}   ·   {(clip.AudioIndex < 0 ? "无音频" : "含音频")}");
+        $"{clip.Layout?.Title}   ·   {clip.Size}   ·   {TimeSpan.FromSeconds(clip.Seconds):hh\\:mm\\:ss}   ·   {(clip.AudioIndex < 0 ? "无音频" : "含音频")}");
     public string Color { get; private set; } = error == null ? "#45678C" : "#925B12";
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -101,9 +101,7 @@ public partial class MainWindow : Window
                     try
                     {
                         var c = await Media.Inspect(path, ct);
-                        string? reason = c.Supported ? null : c.Rotated ? "不支持旋转视频" :
-                            c.Seconds <= 0 ? "无法读取时长" : $"{c.Size}  ·  不符合五向布局";
-                        return new Job(path, c, reason);
+                        return new Job(path, c, c.SkipReason);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
@@ -121,8 +119,11 @@ public partial class MainWindow : Window
                 Refresh();
             }
             int skipped = jobs.Count(j => j.State == "已跳过");
-            Status($"待拆分 {jobs.Count(j => j.Pending)} 个，跳过 {skipped} 个" +
-                (skipped == 0 ? "" : "  ·  将鼠标悬停在任务上查看原因"));
+            var ready = jobs.Where(j => j.Pending).ToList();
+            int quad = ready.Count(j => j.Clip!.Layout == VideoLayout.Quad);
+            int filesExpected = ready.Sum(j => j.Clip!.Layout!.Views.Count);
+            Status($"五向 {ready.Count - quad} 段  ·  四宫格 {quad} 段  ·  预计生成 {filesExpected} 个文件" +
+                (skipped == 0 ? "" : $"  ·  跳过 {skipped} 段"));
         }
         catch (OperationCanceledException) { Status("已取消导入，保留已识别的任务"); }
         catch (Exception ex) { Status("导入失败  ·  " + ex.Message); }
@@ -144,7 +145,7 @@ public partial class MainWindow : Window
         var ct = operation.Token;
         var splitter = new Splitter((Mode)Encoder.SelectedIndex);
         Refresh();
-        int complete = 0, failed = 0;
+        int complete = 0, failed = 0, generated = 0;
         try
         {
             foreach (var job in pending)
@@ -154,6 +155,7 @@ public partial class MainWindow : Window
                 Queue.ScrollIntoView(job);
                 var timer = Stopwatch.StartNew();
                 var clip = job.Clip!;
+                var layout = clip.Layout!;
                 int index = complete + failed;
                 bool active = true;
                 void Report(double fraction, string encoder)
@@ -162,18 +164,20 @@ public partial class MainWindow : Window
                     double speed = fraction * clip.Seconds / Math.Max(timer.Elapsed.TotalSeconds, .1);
                     string eta = fraction > .02 && fraction < .99 ?
                         $"  ·  {speed:F1}×  ·  本段剩余约 {Math.Ceiling((1-fraction)*clip.Seconds/speed)} 秒" : "";
-                    job.Update($"{Math.Floor(fraction * 100)}%", encoder, "#175EC4");
+                    job.Update($"{Math.Floor(fraction * 100)}%", $"{layout.Title}  ·  {encoder}", "#175EC4");
                     Status($"第 {index+1} / {pending.Count} 段  ·  {encoder}{eta}", (index + fraction) / pending.Count);
                 }
                 try
                 {
                     Report(0, "准备拆分");
-                    job.Output = await splitter.Split(clip,outputRoot,
+                    var result = await splitter.Split(clip,outputRoot,
                         (value,label) => Dispatcher.InvokeAsync(() => Report(value,label)),ct);
-                    job.Update("已完成",$"{splitter.Encoder}  ·  5 个文件  ·  {timer.Elapsed.TotalSeconds:F1} 秒",
+                    job.Output = result.Directory;
+                    generated += layout.Views.Count;
+                    job.Update("已完成",$"{layout.Title}  ·  {result.Encoder}  ·  {layout.Views.Count} 个文件  ·  {timer.Elapsed.TotalSeconds:F1} 秒",
                         "#097662",job.Output);
                     complete++;
-                    Open.IsEnabled = true;
+                    Refresh();
                 }
                 catch (OperationCanceledException)
                 {
@@ -188,7 +192,7 @@ public partial class MainWindow : Window
                 finally { active = false; }
             }
             Status((ct.IsCancellationRequested ? "已取消  ·  " : "") +
-                $"完成 {complete} 段，生成 {complete*5} 个文件" + (failed > 0 ? $"  ·  {failed} 段失败，可重试" : ""),
+                $"完成 {complete} 段，生成 {generated} 个文件" + (failed > 0 ? $"  ·  {failed} 段失败，可重试" : ""),
                 (double)(complete + failed) / pending.Count);
         }
         finally { Done(); }
@@ -198,8 +202,29 @@ public partial class MainWindow : Window
     {
         preview?.Cancel();
         Frame.Source = null;
-        PreviewLabel.Text = "五向布局";
-        if (Queue.SelectedItem is not Job { Clip: { Supported: true } clip }) return;
+        Preview.Visibility = Visibility.Collapsed;
+        Placeholder.Visibility = Visibility.Visible;
+        PreviewLabel.Text = "自动识别布局";
+        LayoutHint.Text = "选中视频，预览每个视角的裁剪范围";
+        if (Queue.SelectedItem is not Job { Clip: { Supported: true, Layout: { } layout } clip }) return;
+        Placeholder.Visibility = Visibility.Collapsed;
+        Preview.Visibility = Visibility.Visible;
+        PreviewLabel.Text = $"{layout.Title}  ·  {clip.Size}";
+        LayoutHint.Text = layout.Description;
+        Overlay.Width = layout.Width;
+        Overlay.Height = layout.Height;
+        Overlay.Children.Clear();
+        foreach (var view in layout.Views)
+        {
+            var outline = new Border
+            {
+                Width = view.W, Height = view.H, Style = (Style)FindResource("Part"),
+                Child = new TextBlock { Text = view.Label, FontSize = layout == VideoLayout.Quad ? 74 : 106 }
+            };
+            Canvas.SetLeft(outline, view.X);
+            Canvas.SetTop(outline, view.Y);
+            Overlay.Children.Add(outline);
+        }
         using var current = new CancellationTokenSource();
         preview = current;
         try
@@ -213,7 +238,6 @@ public partial class MainWindow : Window
             image.StreamSource = stream;
             image.EndInit();
             Frame.Source = image;
-            PreviewLabel.Text = clip.Size;
         }
         catch (Exception) when (current.IsCancellationRequested) { }
         catch (Exception) { PreviewLabel.Text = "无法预览"; }
@@ -231,7 +255,7 @@ public partial class MainWindow : Window
 
     private async void Videos(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "MP4 视频|*.mp4", Multiselect = true, Title = "添加五向视频" };
+        var dialog = new OpenFileDialog { Filter = "MP4 视频|*.mp4", Multiselect = true, Title = "添加五向或 EVT 四宫格视频" };
         if (dialog.ShowDialog(this) == true) await Import(dialog.FileNames);
     }
     private void EmptyClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => Videos(sender,e);
