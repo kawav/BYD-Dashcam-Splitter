@@ -28,9 +28,9 @@ Settings are copied once. Changing the source leaves the copies on their previou
 
 The screenshots use synthetic footage. The first two recordings have three views each. The third excludes the main view and keeps two. The four EVT tiles remain selected, giving twelve files in total.
 
-![Source, synced and individually edited recordings alongside an unchanged EVT recording](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/sync-views-en.jpg)
+![Source, synced and individually edited recordings alongside an unchanged EVT recording](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/sync-views-en.jpg)
 
-[View selection · Full size](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/sync-views-en.jpg) · [View in repository](docs/images/sync-views-en.jpg)
+[View selection · Full size](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/sync-views-en.jpg) · [View in repository](docs/images/sync-views-en.jpg)
 
 ## Preparing secondary views for a 1080p timeline
 
@@ -43,9 +43,9 @@ Select **Export as 16:9** to stretch each 800×540 secondary view to 1920×1080.
 
 **Include time and vehicle status** is off by default. When enabled, the app copies the top 96 pixels of the main view from each frame and places the strip above the secondary view. The strip can include some background from the main view. It works even if you exclude the main view from the export. With 16:9 enabled, the status bar retains its proportions and only the picture below it stretches.
 
-![Top-left secondary view stretched to fill the frame beneath the simulated vehicle status bar at 1920×1080](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-stretch-en.jpg)
+![Top-left secondary view stretched to fill the frame beneath the simulated vehicle status bar at 1920×1080](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/preview-stretch-en.jpg)
 
-[Output preview · Full size](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-stretch-en.jpg) · [View in repository](docs/images/preview-stretch-en.jpg)
+[Output preview · Full size](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/preview-stretch-en.jpg) · [View in repository](docs/images/preview-stretch-en.jpg)
 
 ## Inputs and outputs
 
@@ -74,7 +74,7 @@ Thanks to [pingxinwen/BYD-EVT-Crop](https://github.com/pingxinwen/BYD-EVT-Crop) 
 <details>
 <summary>Show the About window and credits</summary>
 
-![Credits with project names, authors and links in the About window](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/about-121-en.jpg)
+![Credits with project names, authors and links in the About window](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/about-121-en.jpg)
 
 [View in repository](docs/images/about-121-en.jpg)
 

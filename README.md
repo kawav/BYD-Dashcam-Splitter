@@ -28,9 +28,9 @@ Split BYD five-view and EVT 2×2 dashcam recordings into separate H.264 MP4 file
 
 下图使用合成演示片。前两段五向各选了 3 个视角，第三段单独取消了主画面，四宫格保持全选，预计生成 12 个文件。
 
-![任务列表中显示配置来源、已同步、已修改和四宫格默认设置](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/sync-views.jpg)
+![任务列表中显示配置来源、已同步、已修改和四宫格默认设置](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/sync-views.jpg)
 
-[视角选择 · 查看原图](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/sync-views.jpg) · [在仓库中查看](docs/images/sync-views.jpg)
+[视角选择 · 查看原图](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/sync-views.jpg) · [在仓库中查看](docs/images/sync-views.jpg)
 
 ## 五向副视角如何铺满 16:9
 
@@ -43,9 +43,9 @@ Split BYD five-view and EVT 2×2 dashcam recordings into separate H.264 MP4 file
 
 「携带主画面的时间和车辆状态栏」默认关闭。开启后，程序逐帧复制主画面顶部 96 像素，拼到副视角上方，可能带有少量路面或天空背景。即使没有勾选主画面，也能携带状态栏。同时开启 16:9 时，状态栏保持原比例，只有下方的副视角会拉伸。
 
-![1920×1080 左上视角导出预览，拉伸铺满，上方显示模拟时间和车辆状态](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-stretch.jpg)
+![1920×1080 左上视角导出预览，拉伸铺满，上方显示模拟时间和车辆状态](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/preview-stretch.jpg)
 
-[导出预览 · 查看原图](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-stretch.jpg) · [在仓库中查看](docs/images/preview-stretch.jpg)
+[导出预览 · 查看原图](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/preview-stretch.jpg) · [在仓库中查看](docs/images/preview-stretch.jpg)
 
 ## 输入与输出
 
@@ -74,7 +74,7 @@ pwsh -NoProfile -File .\docs\build.ps1
 <details>
 <summary>查看「关于」窗口和感谢列表</summary>
 
-![「关于」窗口中的项目名称、作者与网址](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/about-121.jpg)
+![「关于」窗口中的项目名称、作者与网址](https://raw.githubusercontent.com/kawav/BYD-Dashcam-Splitter/v1.2.1/docs/images/about-121.jpg)
 
 [在仓库中查看](docs/images/about-121.jpg)
 
