@@ -22,7 +22,9 @@ The app currently has a Chinese interface. The labels below match the buttons in
 
 Both screenshots use synthetic footage. Here, each of the two five-view recordings exports the main view and the top two tiles. The EVT recording exports all four tiles, giving ten files in total.
 
-![Three views selected for each five-view recording and all four views selected for the EVT recording](docs/images/select-views.jpg)
+![Three views selected for each five-view recording and all four views selected for the EVT recording](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/select-views.jpg)
+
+[View selection · Full size](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/select-views.jpg) · [View in repository](docs/images/select-views.jpg)
 
 ## Preparing secondary views for a 1080p timeline
 
@@ -36,7 +38,9 @@ For five-view recordings, turn on **导出为 16:9** (Export as 16:9) to match t
 
 **携带主画面的时间和车辆状态栏** (Include time and vehicle status) is off by default. When enabled, the app copies the top 96 pixels of the main view from each frame and places the strip above the secondary view. The strip can include some background from the main view. It works even if you exclude the main view from the export.
 
-![Top-left secondary view with black padding and the simulated vehicle status bar at 1920×1080](docs/images/preview-fit.jpg)
+![Top-left secondary view with black padding and the simulated vehicle status bar at 1920×1080](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-fit.jpg)
+
+[Output preview · Full size](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-fit.jpg) · [View in repository](docs/images/preview-fit.jpg)
 
 ## Inputs and outputs
 

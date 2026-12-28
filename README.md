@@ -20,7 +20,9 @@ Split BYD five-view and EVT 2×2 dashcam recordings into separate H.264 MP4 file
 
 下面的两张截图使用合成演示片。两段五向各选了主画面和上排两个副视角，四宫格保持全选，共生成 10 个文件。
 
-![两段五向同步为三个视角，另一段四宫格保持全选](docs/images/select-views.jpg)
+![两段五向同步为三个视角，另一段四宫格保持全选](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/select-views.jpg)
+
+[视角选择 · 查看原图](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/select-views.jpg) · [在仓库中查看](docs/images/select-views.jpg)
 
 ## 五向副视角怎么选画幅
 
@@ -34,7 +36,9 @@ Split BYD five-view and EVT 2×2 dashcam recordings into separate H.264 MP4 file
 
 「携带主画面的时间和车辆状态栏」默认关闭。开启后，程序逐帧复制主画面顶部 96 像素，拼到副视角上方，可能带有少量路面或天空背景。即使没有勾选主画面，也能携带状态栏。下图是左上视角使用等比补边并携带状态栏的效果。
 
-![1920×1080 左上视角导出预览，完整画面两侧补黑，上方显示模拟时间和车辆状态](docs/images/preview-fit.jpg)
+![1920×1080 左上视角导出预览，完整画面两侧补黑，上方显示模拟时间和车辆状态](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-fit.jpg)
+
+[导出预览 · 查看原图](https://raw.githubusercontent.com/kawav/BYD-EVT-Crop-GUI/main/docs/images/preview-fit.jpg) · [在仓库中查看](docs/images/preview-fit.jpg)
 
 ## 输入与输出
 
