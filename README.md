@@ -6,7 +6,7 @@
 
 Split BYD five-view and EVT 2×2 dashcam recordings into separate H.264 MP4 files on Windows. Mix layouts in one batch, select views in the preview, and use GPU encoding. Your recordings stay on your computer and the originals remain untouched.
 
-**[下载 Windows x64 便携版 v1.2.1](https://github.com/kawav/BYD-EVT-Crop-GUI/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip)** · [SHA256 校验文件](https://github.com/kawav/BYD-EVT-Crop-GUI/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip.sha256) · [最新版本与更新说明](https://github.com/kawav/BYD-EVT-Crop-GUI/releases/latest)
+**[下载 Windows x64 便携版 v1.2.1](https://github.com/kawav/BYD-Dashcam-Splitter/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip)** · [SHA256 校验文件](https://github.com/kawav/BYD-Dashcam-Splitter/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip.sha256) · [最新版本与更新说明](https://github.com/kawav/BYD-Dashcam-Splitter/releases/latest)
 
 约 130 MB · 免安装 · [MIT](LICENSE) · [构建与测试](docs/README.md)
 

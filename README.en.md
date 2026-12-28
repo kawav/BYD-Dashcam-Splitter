@@ -6,7 +6,7 @@ Split BYD five-view and EVT 2×2 dashcam recordings into separate H.264 MP4 file
 
 将比亚迪五向和 EVT 四宫格行车录像拆分成独立的 H.264 MP4。支持混合批量导入、在预览中勾选视角和 GPU 加速。录像在本机处理，程序不会上传或改写原片。
 
-**[Download v1.2.1 for Windows x64](https://github.com/kawav/BYD-EVT-Crop-GUI/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip)** · [SHA256 checksum](https://github.com/kawav/BYD-EVT-Crop-GUI/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip.sha256) · [Latest release and notes](https://github.com/kawav/BYD-EVT-Crop-GUI/releases/latest)
+**[Download v1.2.1 for Windows x64](https://github.com/kawav/BYD-Dashcam-Splitter/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip)** · [SHA256 checksum](https://github.com/kawav/BYD-Dashcam-Splitter/releases/download/v1.2.1/BYD-EVT-Crop-GUI-v1.2.1-win-x64.zip.sha256) · [Latest release and notes](https://github.com/kawav/BYD-Dashcam-Splitter/releases/latest)
 
 Portable ZIP · About 130 MB · [MIT](LICENSE) · [Build and tests (Chinese)](docs/README.md)
 
